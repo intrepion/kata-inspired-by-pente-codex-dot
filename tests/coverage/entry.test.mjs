@@ -42,4 +42,38 @@ test('opening, keyboard navigation, worker loss and retry, save and confirmed re
  click('undo');assert.equal(el('move-count').textContent,'0 moves played');
  cells[84].emit('click');failStorage=true;click('restart');dialog.close('yes');
  assert.equal(el('move-count').textContent,'0 moves played');assert.match(el('save-note').textContent,/Saving unavailable/);
+
+ // A malformed worker reply must not mutate the board; the retry can finish the turn.
+ failStorage=false;
+ cells[84].emit('click');
+ const current=workers.at(-1);
+ cells[86].emit('click');
+ assert.equal(cells[86].dataset.stone,'0','clicks do not play Ink while AI is thinking');
+ current.onmessage({data:null});
+ assert.match(el('status').textContent,/interrupted/);
+ assert.equal(el('move-count').textContent,'1 moves played');
+ click('retry');
+ current.onerror();
+ assert.equal(workers.at(-1).stopped,false,'a stale error must not kill the new worker');
+ workers.at(-1).onmessage({data:85});
+ assert.equal(el('move-count').textContent,'2 moves played');
+
+ mode.value='local';mode.emit('change');
+ dialog.emit('cancel');assert.equal(dialog.returnValue,'cancel');
+ dialog.close('cancel');assert.equal(mode.value,'ai');
+ mode.value='local';mode.emit('change');dialog.close('yes');
+ assert.equal(mode.value,'local');
+ cells[84].emit('click');
+ cells[84].emit('click');assert.match(el('status').textContent,/already has a stone/);
+ cells[85].emit('click');assert.equal(cells[85].dataset.stone,'2');
+ assert.equal(el('move-count').textContent,'2 moves played');
+ click('undo');assert.equal(el('move-count').textContent,'1 moves played');
+
+ cells[85].emit('keydown',{key:'Home'});assert.equal(focused,cells[78]);
+ cells[78].emit('keydown',{key:'ArrowLeft'});assert.equal(focused,cells[78]);
+ cells[78].emit('keydown',{key:'ArrowRight'});assert.equal(focused,cells[79]);
+ cells[79].emit('keydown',{key:'ArrowDown'});assert.equal(focused,cells[92]);
+ cells[92].emit('keydown',{key:'End'});assert.equal(focused,cells[103]);
+ cells[103].emit('keydown',{key:'Home',ctrlKey:true});assert.equal(focused,cells[0]);
+
 });
