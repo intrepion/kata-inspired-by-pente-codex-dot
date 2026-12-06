@@ -10,6 +10,7 @@ import ts from 'typescript';
 
 const root = new URL('../../', import.meta.url);
 const files = ['src/ai.ts', 'src/game.ts', 'src/main.ts', 'src/worker.ts'];
+const localFiles = ['restart.cjs', 'serve.cjs'];
 const runtime = new Map();
 const zero = {};
 const out = process.env.TIDE_STONE_COVERAGE_DIR;
@@ -36,6 +37,13 @@ for (const file of files) {
     runtime.set(url.href, source);
   }
 }
+for (const file of localFiles) {
+  const instrumenter = createInstrumenter({
+    esModules: false, coverageGlobalScope: 'globalThis', coverageGlobalScopeFunc: false,
+  });
+  instrumenter.instrumentSync(fs.readFileSync(new URL(file, root), 'utf8'), file);
+  zero[file] = instrumenter.lastFileCoverage();
+}
 if (out) {
   registerHooks({
     resolve(specifier, context, next) {
@@ -61,7 +69,8 @@ if (out) {
   try {
     const run = spawnSync(process.execPath, ['--import', fileURLToPath(import.meta.url), '--test',
       'tests/ai.test.ts', 'tests/game.test.ts', 'tests/simulation.test.ts',
-      'tests/coverage/entry.test.mjs', 'tests/coverage/worker.test.mjs'],
+      'tests/coverage/entry.test.mjs', 'tests/coverage/worker.test.mjs',
+      'tests/coverage/launcher.test.cjs'],
     { cwd: root, stdio: 'inherit', env: { ...process.env, TIDE_STONE_COVERAGE_DIR: dir } });
     if (run.error) throw run.error;
     if (run.status !== 0) throw new Error('Tide & Stone tests failed.');
@@ -75,7 +84,7 @@ if (out) {
       }
       map.merge(raw);
     }
-    if (observed.size !== files.length) throw new Error('Missing authored runtime observations.');
+    if (observed.size !== files.length + localFiles.length) throw new Error('Missing authored runtime observations.');
     for (const kind of ['lines', 'branches']) {
       const { covered, total } = map.getCoverageSummary()[kind];
       console.log(`First-party app ${kind}: ${covered}/${total} (${(100 * covered / total).toFixed(2)}%)`);
