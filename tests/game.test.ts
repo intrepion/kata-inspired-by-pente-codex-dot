@@ -169,3 +169,24 @@ test("invalid coordinates and repeat actions do not mutate the game", () => {
   assert.equal(n.moves.length, 1);
   assert.equal(g.moves.length, 0);
 });
+
+test("a final empty intersection without a line or capture completes a draw", () => {
+  const g = position([]);
+  g.board = Array.from({ length: 169 }, (_, at) => {
+    const x = at % 13;
+    const y = Math.floor(at / 13);
+    if (at === 1) return 0;
+    if (at === 2) return 1;
+    return (x + 2 * y) % 4 < 2 ? 1 : 2;
+  });
+  const next = play(g, 1);
+  assert.equal(next.reason, "draw");
+  assert.equal(next.winner, 0);
+  assert.deepEqual(next.pairs, [0, 0]);
+  assert.equal(next.board.includes(0), false);
+  assert.equal(g.board[1], 0);
+});
+
+test("oversized saved games are rejected before replay", () => {
+  assert.throws(() => restore(" ".repeat(20001)), /Save is too large/);
+});
