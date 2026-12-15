@@ -74,6 +74,15 @@ if (out) {
     { cwd: root, stdio: 'inherit', env: { ...process.env, TIDE_STONE_COVERAGE_DIR: dir } });
     if (run.error) throw run.error;
     if (run.status !== 0) throw new Error('Tide & Stone tests failed.');
+    for (const scenario of ['both', 'ink', 'line', 'ink-line', 'capture', 'bad-save', 'worker-constructor']) {
+      const result = spawnSync(process.execPath, ['--import', fileURLToPath(import.meta.url),
+        '--test', 'tests/coverage/entry.test.mjs'], {
+        cwd: root, stdio: 'inherit',
+        env: { ...process.env, TIDE_STONE_COVERAGE_DIR: dir, TIDE_STONE_ENTRY_CASE: scenario },
+      });
+      if (result.error) throw result.error;
+      if (result.status !== 0) throw new Error('Tide & Stone entry scenario failed: ' + scenario);
+    }
     const map = libCoverage.createCoverageMap(zero);
     const observed = new Set();
     for (const file of fs.readdirSync(dir)) {
